@@ -1,0 +1,6 @@
+node_modules/
+run.json
+report.md
+probes.json
+config.json
+*.log
