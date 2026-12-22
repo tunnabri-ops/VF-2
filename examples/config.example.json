@@ -1,0 +1,1 @@
+{"reference":{"apiKeyEnv":null,"baseUrl":"http://127.0.0.1:11434/v1","model":"llama3.1","name":"the model maker's own API (or a local Ollama)"},"target":{"apiKeyEnv":"VF2_TARGET_KEY","baseUrl":"https://reseller.example.com/v1","model":"claimed-model-name","name":"the reseller endpoint you are checking"}}
