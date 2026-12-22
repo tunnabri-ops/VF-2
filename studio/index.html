@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VF-2 — model verification studio</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 760px; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+  .sub { opacity: .75; margin-top: 0; }
+  .card { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  label { display: block; font-size: .85rem; margin: .6rem 0 .2rem; }
+  select, input { font: inherit; padding: .4rem .6rem; border-radius: 8px; width: 100%; box-sizing: border-box; }
+  button { font: inherit; padding: .55rem 1.1rem; border-radius: 8px; border: 0; cursor: pointer; margin-top: 1rem;
+           background: #2563eb; color: #fff; }
+  .verdict { font-size: 1.2rem; font-weight: 700; }
+  .match { color: #16a34a; } .mismatch { color: #dc2626; }
+  .inconclusive { color: #d97706; } .insufficient { color: #6b7280; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td, th { border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); padding: .35rem .5rem; text-align: left; }
+  code { font-size: .85em; word-break: break-all; }
+  pre { overflow-x: auto; font-size: .82rem; }
+</style>
+</head>
+<body>
+<h1>VF-2 studio</h1>
+<p class="sub">Is the model behind that API the one you are paying for? This studio runs the
+offline demo with simulated models. Live endpoint checks run through the CLI so API keys
+stay in your shell.</p>
+
+<div class="card">
+  <label for="target">Simulated target model</label>
+  <select id="target">
+    <option value="swapped">swapped — cheaper stand-in, verbose, often wrong</option>
+    <option value="sibling">sibling — different but capable model</option>
+    <option value="honest">honest — the real reference model</option>
+  </select>
+  <label for="seed">Probe seed</label>
+  <input id="seed" value="vf2-demo">
+  <label for="count">Probe count</label>
+  <input id="count" type="number" value="40" min="12" max="200">
+  <button id="run">Run verification</button>
+</div>
+
+<div class="card" id="out" hidden>
+  <div class="verdict" id="verdict"></div>
+  <ul id="reasons"></ul>
+  <p id="numbers"></p>
+  <table id="cats"></table>
+  <p>Probe set SHA-256: <code id="hash"></code></p>
+  <details><summary>Markdown report</summary><pre id="report"></pre></details>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+$('run').addEventListener('click', async () => {
+  $('run').disabled = true;
+  try {
+    const res = await fetch('/api/demo', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ target: $('target').value, seed: $('seed').value, count: Number($('count').value) }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    const r = data.result;
+    $('out').hidden = false;
+    $('verdict').textContent = r.verdict.toUpperCase();
+    $('verdict').className = 'verdict ' + r.verdict;
+    $('reasons').innerHTML = r.reasons.map((x) => '<li>' + x.replace(/</g, '&lt;') + '</li>').join('');
+    $('numbers').textContent =
+      `Similarity target/reference ${r.similarity.targetVsReference}, ` +
+      `reference/itself ${r.similarity.referenceVsItself}, gap ${r.similarity.gap} (p=${r.similarity.pValue}). ` +
+      `Correctness target ${Math.round(r.correctness.target * 100)}%, reference ${Math.round(r.correctness.reference * 100)}%.`;
+    $('cats').innerHTML = '<tr><th>Category</th><th>Probes</th><th>Similarity</th><th>Target correct</th><th>Reference correct</th></tr>' +
+      r.categories.map((c) => `<tr><td>${c.category}</td><td>${c.probes}</td><td>${c.simTargetRef}</td>` +
+        `<td>${Math.round(c.targetCorrect * 100)}%</td><td>${Math.round(c.referenceCorrect * 100)}%</td></tr>`).join('');
+    $('hash').textContent = data.probeSetHash;
+    $('report').textContent = data.report;
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    $('run').disabled = false;
+  }
+});
+</script>
+</body>
+</html>
